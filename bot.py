@@ -532,7 +532,7 @@ async def _graceful_restart():
     global _restart_pending
     _restart_pending = True
     logger.info("Preparing to restart for yt-dlp update...")
-    for state in music_states.values():
+    for state in list(music_states.values()):
         if state._current_view is not None:
             state._current_view.stop()
             state._current_view = None
@@ -2013,8 +2013,9 @@ async def _fetch_ytdl_subprocess(url: str) -> Optional[dict]:
     loop = asyncio.get_running_loop()
 
     def _run():
+        yt_dlp_bin = str(SCRIPT_DIR / "venv" / "bin" / "yt-dlp")
         cmd = [
-            "yt-dlp",
+            yt_dlp_bin,
             "--format", "bestaudio/best",
             "--js-runtimes", "node",
             "--remote-components", "ejs:github",
