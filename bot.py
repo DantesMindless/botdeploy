@@ -645,9 +645,8 @@ yt_dl_options: dict = {
     "skip_unavailable_fragments": True,
     "geo_bypass": True,
     "js_runtimes": {"node": {}},
-    # Let yt-dlp pick the best client automatically (keeps up with YouTube changes)
     "extractor_args": {
-        "youtube": {"player_client": ["default", "ios"]},
+        "youtube": {"player_client": ["default"]},
     },
 }
 
@@ -831,6 +830,7 @@ class GuildMusicState:
         self.current_source_url: Optional[str] = None
         self.source_url_fetched_at: float = 0.0
         self._play_generation: int = 0  # incremented on seek/stop to invalidate old callbacks
+        self._retry_count: int = 0
         self.now_playing_updater: Optional[asyncio.Task] = None
         self._current_view: Optional[View] = None
         self._last_embed_edit: float = 0.0
@@ -1002,6 +1002,9 @@ async def restart_playback_at_position(guild_id: int, position: float, state: "G
             return
         if error:
             logger.error("Playback error: %s", error)
+            asyncio.run_coroutine_threadsafe(
+                _retry_or_skip(guild_id, state, gen), client.loop)
+            return
         asyncio.run_coroutine_threadsafe(play_next_in_queue(guild_id), client.loop)
 
     if state.voice_client.is_playing() or state.voice_client.is_paused():
@@ -2160,7 +2163,6 @@ async def check_inactivity(guild_id: int):
         and not state.voice_client.is_playing()
         and not state.voice_client.is_paused()
         and len(state.queue) == 0
-        and len(state.voice_client.channel.members) <= 1
     ):
         if state._current_view is not None:
             state._current_view.stop()
@@ -2239,6 +2241,44 @@ async def _play_sfx_wait(state: "GuildMusicState", filename: str):
 # ---------------------------------------------------------------------------
 # Playback engine
 # ---------------------------------------------------------------------------
+
+
+async def _retry_or_skip(guild_id: int, state: "GuildMusicState", gen: int):
+    """On playback error, try to resume the current song with a fresh URL.
+    If retry fails or already retried, skip to the next song."""
+    if state._play_generation != gen:
+        return
+    song = state.current_song
+    if not song or not state.voice_client or not state.voice_client.is_connected():
+        return
+
+    if state._retry_count >= 1:
+        logger.warning("Already retried '%s', skipping", song.get("title", "?"))
+        state._retry_count = 0
+        await play_next_in_queue(guild_id)
+        return
+
+    state._retry_count += 1
+    elapsed = state.get_playback_position()
+    logger.info("Playback error on '%s' at %.0fs, retrying with fresh URL...",
+                song.get("title", "?"), elapsed)
+
+    url = song.get("webpage_url") or song["url"]
+    _stream_cache.pop(url, None)
+    try:
+        fresh_url = await _get_stream_url(song)
+        if not fresh_url:
+            raise ValueError("no stream")
+        state.current_source_url = fresh_url
+        state.source_url_fetched_at = time.monotonic()
+        await restart_playback_at_position(guild_id, max(0, elapsed - 2), state)
+        logger.info("Retry succeeded for '%s'", song.get("title", "?"))
+        return
+    except Exception as exc:
+        logger.warning("Retry failed for '%s': %s, skipping", song.get("title", "?"), exc)
+
+    state._retry_count = 0
+    await play_next_in_queue(guild_id)
 
 
 async def play_next_in_queue(guild_id: int):
@@ -2330,10 +2370,14 @@ async def play_next_in_queue(guild_id: int):
                     return  # stale callback
                 if error:
                     logger.error("Playback error: %s", error)
+                    asyncio.run_coroutine_threadsafe(
+                        _retry_or_skip(guild_id, state, gen), client.loop)
+                    return
                 asyncio.run_coroutine_threadsafe(play_next_in_queue(guild_id), client.loop)
 
             try:
                 state.voice_client.play(audio_source, after=after_playback)
+                state._retry_count = 0
                 state.playback_start_time = time.monotonic()
                 state.last_activity = datetime.now(UTC)
 
