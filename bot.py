@@ -313,7 +313,7 @@ async def _ai_execute_action(action_name: str, action_input: dict,
                 entry = data
             song_data = {
                 "url": entry.get("webpage_url") or entry.get("url"),
-                "title": entry.get("title", "Unknown"),
+                "title": entry.get("title") or "Unknown",
                 "channel_id": channel.id,
                 "thumbnail": _best_thumbnail(entry),
                 "duration": entry.get("duration"),
@@ -345,7 +345,7 @@ async def _ai_execute_action(action_name: str, action_input: dict,
                         entry = data
                     song_data = {
                         "url": entry.get("webpage_url") or entry.get("url"),
-                        "title": entry.get("title", "Unknown"),
+                        "title": entry.get("title") or "Unknown",
                         "channel_id": channel.id,
                         "thumbnail": _best_thumbnail(entry),
                         "duration": entry.get("duration"),
@@ -937,7 +937,7 @@ def build_now_playing_embed(state: "GuildMusicState", guild_id: int) -> Embed:
     position = state.get_playback_position()
 
     embed = Embed(
-        title=song["title"],
+        title=song.get("title") or "Unknown",
         url=url if url else None,
         description=uploader,
         color=Color.from_rgb(30, 215, 96),
@@ -1120,7 +1120,7 @@ class SongInputModal(Modal):
             for entry in entries[:MAX_QUEUE_LENGTH - len(state.queue)]:
                 state.add_to_queue({
                     "url": entry.get("webpage_url") or entry.get("url"),
-                    "title": entry.get("title", "Unknown"),
+                    "title": entry.get("title") or "Unknown",
                     "channel_id": interaction.channel_id,
                     "thumbnail": _best_thumbnail(entry),
                     "duration": entry.get("duration"),
@@ -1135,7 +1135,7 @@ class SongInputModal(Modal):
         else:
             song_data = {
                 "url": data.get("webpage_url") or data.get("url"),
-                "title": data.get("title", "Unknown"),
+                "title": data.get("title") or "Unknown",
                 "channel_id": interaction.channel_id,
                 "thumbnail": _best_thumbnail(data),
                 "duration": data.get("duration"),
@@ -1269,7 +1269,7 @@ class NowPlayingView(View):
             h_idx = len(state.history) - 1 - j
             song = state.history[h_idx]
             dur = format_duration(song.get("duration")) if song.get("duration") else "?"
-            label = song['title']
+            label = song.get('title') or "Unknown"
             if len(label) > 100:
                 label = label[:97] + "..."
             q_options.append(discord.SelectOption(label=label, value=f"hist_{h_idx}",
@@ -1277,7 +1277,7 @@ class NowPlayingView(View):
             slots_used += 1
         # Now playing
         if state.current_song:
-            now_label = f"> {state.current_song['title']}"
+            now_label = f"> {state.current_song.get('title') or 'Unknown'}"
             if len(now_label) > 100:
                 now_label = now_label[:97] + "..."
             q_options.append(discord.SelectOption(
@@ -1288,7 +1288,7 @@ class NowPlayingView(View):
         remaining = max_opts - slots_used
         for i, song in enumerate(state.queue[:remaining]):
             dur = format_duration(song.get("duration")) if song.get("duration") else "?"
-            label = song['title']
+            label = song.get('title') or "Unknown"
             if len(label) > 100:
                 label = label[:97] + "..."
             q_options.append(discord.SelectOption(label=label, value=str(i),
@@ -1770,7 +1770,7 @@ class RemoveSongView(View):
         options = []
         for i, song in enumerate(state.queue[:15]):
             dur = format_duration(song.get("duration")) if song.get("duration") else "?"
-            label = song['title']
+            label = song.get('title') or "Unknown"
             if len(label) > 100:
                 label = label[:97] + "..."
             options.append(discord.SelectOption(label=label, value=f"q_{i}",
@@ -1781,7 +1781,7 @@ class RemoveSongView(View):
             h_idx = len(state.history) - 1 - j
             song = state.history[h_idx]
             dur = format_duration(song.get("duration")) if song.get("duration") else "?"
-            label = song['title']
+            label = song.get('title') or "Unknown"
             if len(label) > 100:
                 label = label[:97] + "..."
             options.append(discord.SelectOption(label=label, value=f"h_{h_idx}",
@@ -2662,7 +2662,7 @@ async def on_message(message: discord.Message):
                 for entry in entries:
                     state.add_to_queue({
                         "url": entry.get("webpage_url") or entry.get("url"),
-                        "title": entry.get("title", "Unknown"),
+                        "title": entry.get("title") or "Unknown",
                         "channel_id": message.channel.id,
                         "thumbnail": _best_thumbnail(entry),
                         "duration": entry.get("duration"),
@@ -2686,7 +2686,7 @@ async def on_message(message: discord.Message):
             else:
                 song_data = {
                     "url": data.get("webpage_url") or data.get("url"),
-                    "title": data.get("title", "Unknown"),
+                    "title": data.get("title") or "Unknown",
                     "channel_id": message.channel.id,
                     "thumbnail": _best_thumbnail(data),
                     "duration": data.get("duration"),
@@ -3093,7 +3093,7 @@ async def on_message(message: discord.Message):
 
             song_data = {
                 "url": data.get("webpage_url") or data.get("url"),
-                "title": data.get("title", "Unknown"),
+                "title": data.get("title") or "Unknown",
                 "channel_id": message.channel.id,
                 "thumbnail": _best_thumbnail(data),
                 "duration": data.get("duration"),
@@ -3456,7 +3456,7 @@ async def on_message(message: discord.Message):
                     entry = data
                 song_data = {
                     "url": entry.get("webpage_url") or entry.get("url"),
-                    "title": entry.get("title", "Unknown"),
+                    "title": entry.get("title") or "Unknown",
                     "channel_id": message.channel.id,
                     "thumbnail": _best_thumbnail(entry),
                     "duration": entry.get("duration"),
