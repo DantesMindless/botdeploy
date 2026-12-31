@@ -2049,7 +2049,7 @@ async def _fetch_ytdl_subprocess(url: str) -> Optional[dict]:
 
 async def _get_stream_url(song: dict) -> Optional[str]:
     """Get a stream URL for a song, using cache when fresh."""
-    url = song.get("webpage_url") or song["url"]
+    url = song.get("webpage_url") or song.get("url", "")
     cached = _stream_cache.get(url)
     if cached:
         stream_url, ts = cached
@@ -2233,7 +2233,9 @@ async def _play_sfx_wait(state: "GuildMusicState", filename: str):
             discord.PCMVolumeTransformer(source, volume=state.volume),
             after=lambda e: client.loop.call_soon_threadsafe(done.set),
         )
-        await done.wait()
+        await asyncio.wait_for(done.wait(), timeout=15)
+    except asyncio.TimeoutError:
+        logger.debug("SFX wait timed out for %s", filename)
     except Exception as e:
         logger.debug("SFX wait-play failed: %s", e)
 
@@ -2263,7 +2265,7 @@ async def _retry_or_skip(guild_id: int, state: "GuildMusicState", gen: int):
     logger.info("Playback error on '%s' at %.0fs, retrying with fresh URL...",
                 song.get("title", "?"), elapsed)
 
-    url = song.get("webpage_url") or song["url"]
+    url = song.get("webpage_url") or song.get("url", "")
     _stream_cache.pop(url, None)
     try:
         fresh_url = await _get_stream_url(song)
@@ -2326,7 +2328,7 @@ async def play_next_in_queue(guild_id: int):
         try:
             source_url = await _get_stream_url(next_song)
             if not source_url:
-                raise ValueError(f"No playable stream for {next_song['title']}")
+                raise ValueError(f"No playable stream for {next_song.get('title') or 'Unknown'}")
 
             # Delete previous "now playing" embed and cancel updater
             if state.now_playing_updater and not state.now_playing_updater.done():
@@ -2412,7 +2414,7 @@ async def play_next_in_queue(guild_id: int):
                 await _send_tmp(channel,
                     embed=create_embed(
                         t(guild_id, "playback_error"),
-                        t(guild_id, "playback_error_desc", title=next_song["title"]),
+                        t(guild_id, "playback_error_desc", title=next_song.get("title") or "Unknown"),
                         Color.red(),
                     ),
                     delete_after=10,

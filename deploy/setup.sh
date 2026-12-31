@@ -58,6 +58,12 @@ for f in bot.py lang.py requirements.txt .env.example; do
     fi
 done
 
+# Copy sound effect assets
+if [ -d "$REPO_DIR/assets" ]; then
+    mkdir -p "$INSTALL_DIR/assets"
+    cp "$REPO_DIR/assets/"* "$INSTALL_DIR/assets/"
+fi
+
 # Create .env file if it doesn't exist
 if [ ! -f "$INSTALL_DIR/.env" ]; then
     cp "$INSTALL_DIR/.env.example" "$INSTALL_DIR/.env" 2>/dev/null || cat > "$INSTALL_DIR/.env" << 'EOF'
