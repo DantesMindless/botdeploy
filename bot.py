@@ -639,14 +639,14 @@ yt_dl_options: dict = {
     "default_search": "ytsearch",
     "extract_flat": "in_playlist",
     "ignoreerrors": True,
-    "socket_timeout": 30,
-    "retries": 3,
+    "socket_timeout": 15,
+    "retries": 2,
     "fragment_retries": 3,
     "skip_unavailable_fragments": True,
     "geo_bypass": True,
     "js_runtimes": {"node": {}},
     "extractor_args": {
-        "youtube": {"player_client": ["default"]},
+        "youtube": {"player_client": ["mweb", "default"]},
     },
 }
 
@@ -2033,7 +2033,7 @@ async def _fetch_ytdl_subprocess(url: str) -> Optional[dict]:
         cmd.extend(["--", url])
 
         result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=90
+            cmd, capture_output=True, text=True, timeout=45
         )
         if result.returncode != 0:
             stderr = result.stderr[:500] if result.stderr else "unknown error"
